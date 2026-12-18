@@ -13,8 +13,11 @@ Usage:
   export ANTHROPIC_API_KEY=...                 # or OPENAI_API_KEY / GEMINI_API_KEY / ...
   PYTHONPATH=src/fm-bench/src uvx --from harbor \\
       --with-requirements $FMBENCH_ROOT/requirements.txt \\
-      harbor run -p datasets/fm-bench \\
-      --agent-import-path fm_bench.parity_agent:FMBenchParityAgent -m <model>
+      harbor run -c src/fm-bench/run_fm-bench_parity.yaml
+
+The model is `model_name` in that config. Use the config: it marks a run that
+stops on an error as not graded. Without it Harbor scores the unfinished game
+as abandoned.
 
 The original runner runs inside Harbor's Python process, so that process needs
 the runner's packages (requirements.txt); Harbor alone does not ship `anthropic`.
@@ -74,6 +77,19 @@ class _Recorder:
             json.dumps(result, indent=1, sort_keys=True, default=str), encoding="utf-8")
 
 
+class FMBenchParityRunError(RuntimeError):
+    """The harness run stopped on an error instead of playing the game out.
+
+    Examples: a model call that failed after the runner's retries, a tool call
+    that could not be delivered to the sidecar, a missing API key. The original
+    harness crashes on these and the run is not scored. Harbor would grade an
+    exception it does not know and count the reward, and the sidecar would
+    settle the unfinished game as abandoned. Every error of run() is therefore
+    raised as this one type, which run_fm-bench_parity.yaml marks as not graded
+    (override_error_policy).
+    """
+
+
 class FMBenchParityAgent(BaseAgent):
     """Runs the original LLMAgent on the host; only its tool calls enter the task.
 
@@ -108,6 +124,14 @@ class FMBenchParityAgent(BaseAgent):
 
     async def run(self, instruction: str, environment: BaseEnvironment,
                   context: AgentContext) -> None:
+        try:
+            await self._play(environment, context)
+        except Exception as e:
+            # one type name for Harbor's error policy; the cause is chained and
+            # stays in the trial's traceback
+            raise FMBenchParityRunError(f"{type(e).__name__}: {e}") from e
+
+    async def _play(self, environment: BaseEnvironment, context: AgentContext) -> None:
         if not (self._root / "runner" / "llm_agent.py").exists():
             raise RuntimeError("set FMBENCH_ROOT (or fmbench_root=) to an FM-Bench "
                                "checkout: the original runner is imported from it")
@@ -130,7 +154,7 @@ class FMBenchParityAgent(BaseAgent):
 
         loop = asyncio.get_running_loop()
 
-        def rpc(name: str, args: dict) -> dict:
+        def rpc(name: str | None, args: dict) -> dict:
             # called from the worker thread that runs the synchronous runner
             payload = base64.b64encode(
                 json.dumps({"name": name, "args": args}).encode("utf-8")).decode("ascii")

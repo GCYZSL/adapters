@@ -30,6 +30,14 @@ engine_hash = "{engine_hash}"
 [agent]
 # one game is several hundred decision stops; a model run takes hours
 timeout_sec = {agent_timeout}
+# While the agent runs, its container reaches the game sidecar and nothing
+# else. The FM-Bench repository is public and holds the engine and, for this
+# seed, a full-score action log, so open network access would hand the agent
+# the solution and the hidden player abilities. For an agent installed in the
+# container Harbor adds the model's API host to this list; an agent that calls
+# its model from the host (the parity agent) needs nothing more.
+network_mode = "allowlist"
+allowed_hosts = ["game"]
 
 [verifier]
 timeout_sec = 600.0

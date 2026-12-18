@@ -22,7 +22,7 @@
         "added_agents": ["fm-bench-parity-agent@1.0.0"],
         "parity_matching_agents": ["None"],
         "parity_unmatching_agents": ["None"],
-        "parity_costs": null,
+        "parity_costs": "$150",
         "notes": "Parity not run yet. One parity run is one game of the task. Two metrics: s_final is the original composite score, uncapped; reward is clip(S_final / reference, 0, 1), where reference is the oracle's S_final in the same world."
       }
     ]

@@ -38,10 +38,14 @@ def main(argv: list[str]) -> int:
         out = http("/tool", {"name": "advance", "args": {}})
     elif cmd == "rpc" and len(argv) == 3:
         # machine interface for harness agents: one base64-encoded JSON
-        # request {"name", "args"} in, one compact JSON envelope out
+        # request {"name", "args"} in, one compact JSON envelope out. A null
+        # name reads the current packet (the harness does this once, at the
+        # start). Every string name goes to the tool endpoint, so a tool name
+        # the engine does not know gets its unknown_tool error, as in the
+        # original harness.
         import base64
         body = json.loads(base64.b64decode(argv[2]))
-        out = http("/packet") if body["name"] == "packet" else http("/tool", body)
+        out = http("/packet") if body["name"] is None else http("/tool", body)
         print(json.dumps(out))
         return 0
     elif cmd == "call" and len(argv) >= 3:

@@ -15,7 +15,11 @@ from __future__ import annotations
 
 from typing import Callable
 
-Rpc = Callable[[str, dict], dict]
+# rpc(name, args): a string name is a tool call and reaches the engine's
+# call_tool unchanged, whether or not the engine knows the tool. The name None
+# is the one request that is not a tool call: it reads the current packet. A
+# model's tool call always has a string name, so the two cannot be confused.
+Rpc = Callable[[str | None, dict], dict]
 
 
 class _WorldView:
@@ -35,7 +39,7 @@ class RemoteGame:
         self.world = _WorldView()
 
     def start(self) -> dict:
-        self._packet = self._rpc("packet", {})
+        self._packet = self._rpc(None, {})
         self.world.current_stop_id = self._packet.get("stop_id")
         return self._packet
 
