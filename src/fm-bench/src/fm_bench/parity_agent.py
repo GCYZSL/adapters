@@ -36,6 +36,7 @@ from harbor.agents.base import BaseAgent
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
+from fm_bench.adapter import tree_hash
 from fm_bench.remote_game import RemoteGame
 
 
@@ -164,4 +165,11 @@ class FMBenchParityAgent(BaseAgent):
         context.cost_usd = cost.get("cost_usd")
         context.metadata = {"diagnostics": result.get("diagnostics"),
                             "s_final_seen_by_agent": result.get("s_final"),
-                            "settle_reason": result.get("settle_reason")}
+                            "settle_reason": result.get("settle_reason"),
+                            # which code ran: the harness (runner/) and the engine
+                            # of the checkout it builds its prompts from. The
+                            # engine that played the game is the sidecar's; its
+                            # hash is in the verifier's result.json and must equal
+                            # checkout_engine_hash.
+                            "harness_hash": tree_hash(self._root, ("runner",)),
+                            "checkout_engine_hash": tree_hash(self._root)}

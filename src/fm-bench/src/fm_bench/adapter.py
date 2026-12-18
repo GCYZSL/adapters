@@ -33,12 +33,11 @@ AGENT_TIMEOUT_SEC = 43200.0
 ENGINE_PARTS = ("engine", "score", "params.yaml")
 # what a directory must hold to count as an FM-Bench checkout
 CHECKOUT_PARTS = (*ENGINE_PARTS, "rules.md")
-# The public FM-Bench repository, and the commit the oracle action logs in
-# oracle_data/ were recorded on (the replay is only exact on that engine).
-# Empty until the repository is public: until then the source comes from
-# --fmbench-root, --fmbench-repo, or a checkout around the working directory.
-UPSTREAM_REPO = ""
-UPSTREAM_REF = ""
+# The public FM-Bench repository and the commit whose engine the oracle action
+# log in oracle_data/ was recorded on (the replay is only exact on that engine;
+# generate() checks the engine hash). Used when no other source is given.
+UPSTREAM_REPO = "https://github.com/Analogy-AI/fm-bench.git"
+UPSTREAM_REF = "47eb43922af60eebf080336ec60b029164c79e17"
 
 
 class AdapterError(Exception):
@@ -90,14 +89,23 @@ def clone_checkout(repo: str, ref: str | None, dest: Path) -> Path:
     return dest
 
 
-def _token(tid: str) -> str:
-    """The token the verifier shows the sidecar to read the settled result.
+def tree_hash(root: Path, parts=ENGINE_PARTS) -> str:
+    """sha256 over the path and bytes of every file under `parts`, in sorted
+    order, skipping __pycache__.
 
-    It keeps an agent from settling the game by accident; it is not a secret,
-    the dataset is public.
+    It names the engine a result was produced with. The sidecar computes the
+    same hash over its own files (task-template/environment/game/game_server.py)
+    and harbor_adapter/record_oracle.py stores it next to the oracle log.
     """
-    # deterministic, so regenerating the dataset does not churn registry digests
-    return hashlib.sha256(f"fm-bench-result:{tid}".encode()).hexdigest()
+    h = hashlib.sha256()
+    for part in parts:
+        top = root / part
+        files = [top] if top.is_file() else sorted(
+            f for f in top.rglob("*") if f.is_file() and "__pycache__" not in f.parts)
+        for f in files:
+            h.update(f.relative_to(root).as_posix().encode("utf-8") + b"\0")
+            h.update(f.read_bytes() + b"\0")
+    return h.hexdigest()
 
 
 def _fill(path: Path, values: dict) -> None:
@@ -141,6 +149,17 @@ def generate(output_dir: Path, fmbench_root: Path, overwrite: bool) -> Path:
         if not (fmbench_root / part).exists():
             raise FileNotFoundError(
                 f"{fmbench_root} is not an FM-Bench checkout (missing {part})")
+    # The oracle log replays exactly only on the engine it was recorded on, and
+    # the reward reference is that engine's score. Refuse any other engine.
+    refs = references()
+    engine_hash = tree_hash(fmbench_root)
+    recorded = refs.get("engine_hash")
+    if recorded and recorded != engine_hash:
+        raise AdapterError(
+            f"the engine in {fmbench_root} (hash {engine_hash[:12]}) is not the one "
+            f"the oracle log was recorded on (hash {recorded[:12]}). Use that engine "
+            f"version, or record the oracle again with harbor_adapter/record_oracle.py "
+            f"in the FM-Bench repository.")
 
     shutil.copytree(TEMPLATE, dest, ignore=shutil.ignore_patterns("__pycache__"))
     env = dest / "environment"
@@ -163,8 +182,8 @@ def generate(output_dir: Path, fmbench_root: Path, overwrite: bool) -> Path:
 
     # the reference is the oracle's own score in this world: reward = S_final / reference
     values = {"task_id": TASK_ID, "seed_id": SEED, "seed": SEED, "years": YEARS,
-              "reference": references()["reference"][str(SEED)],
-              "result_token": _token(TASK_ID), "agent_timeout": AGENT_TIMEOUT_SEC}
+              "reference": refs["reference"][str(SEED)],
+              "engine_hash": engine_hash, "agent_timeout": AGENT_TIMEOUT_SEC}
     for rel in ("task.toml", "instruction.md", "environment/docker-compose.yaml"):
         _fill(dest / rel, values)
     return dest

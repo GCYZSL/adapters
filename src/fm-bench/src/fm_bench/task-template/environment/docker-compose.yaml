@@ -1,7 +1,8 @@
 # Harbor merges this file over its own compose file. `main` is the agent
 # container (./Dockerfile); `game` is the sidecar that holds the engine and the
 # world. There is no `ports:` entry: the game is reachable only on the task's
-# own compose network, as http://game:8080.
+# own compose network, as http://game:8080. The endpoints that settle and score
+# the run are not on that network; they listen on 127.0.0.1 inside `game`.
 services:
   main:
     depends_on:
@@ -15,7 +16,7 @@ services:
       - FM_SEED={seed}
       - FM_YEARS={years}
       - FM_REFERENCE={reference}
-      - RESULT_TOKEN={result_token}
+      - FM_ENGINE_HASH={engine_hash}
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\""]
       interval: 5s
