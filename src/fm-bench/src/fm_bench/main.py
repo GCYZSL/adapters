@@ -1,4 +1,4 @@
-"""CLI entry point: uv run fm-bench --output-dir <path> [--limit N] [--overwrite]
+"""CLI entry point: uv run fm-bench [--output-dir <path>] [--limit N] [--overwrite]
 [--task-ids ...] [--split full|parity]
 [--fmbench-root <checkout> | --fmbench-repo <git url> [--fmbench-ref <commit>]]
 
@@ -14,12 +14,36 @@ from pathlib import Path
 from .adapter import AdapterError, FMBenchAdapter
 
 
-def main() -> None:
+def default_output_dir() -> Path:
+    """datasets/fm-bench, the path run_fm-bench.yaml and run_fm-bench_parity.yaml read.
+
+    In the adapters repository this file is src/fm-bench/src/fm_bench/main.py
+    and `uv run fm-bench` is started in src/fm-bench, so the path is taken from
+    the repository root, not from the working directory. Anywhere else (an
+    installed copy, another repository layout) it is relative to the working
+    directory.
+    """
+    parents = Path(__file__).resolve().parents
+    # an installed copy can sit less than five directories deep
+    if len(parents) > 4 and (parents[4] / "src" / "fm-bench" / "pyproject.toml").is_file():
+        return parents[4] / "datasets" / "fm-bench"
+    return Path("datasets") / "fm-bench"
+
+
+def positive_int(text: str) -> int:
+    n = int(text)  # argparse reports a ValueError as a usage error
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return n
+
+
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="fm-bench", description=__doc__)
-    parser.add_argument("--output-dir", required=True, type=Path,
-                        help="directory to write the generated tasks to")
-    parser.add_argument("--limit", type=int, default=None,
-                        help="generate only the first N tasks")
+    parser.add_argument("--output-dir", type=Path, default=default_output_dir(),
+                        help="directory to write the generated tasks to "
+                             "(default: %(default)s)")
+    parser.add_argument("--limit", type=positive_int, default=None,
+                        help="generate only the first N tasks (N >= 1)")
     parser.add_argument("--overwrite", action="store_true",
                         help="replace tasks that already exist")
     parser.add_argument("--task-ids", nargs="+", default=None,
@@ -37,7 +61,7 @@ def main() -> None:
                         default=os.environ.get("FMBENCH_REF") or None,
                         help="commit, tag or branch to check out after cloning "
                              "(or set FMBENCH_REF)")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     adapter = FMBenchAdapter(
         args.output_dir, limit=args.limit, overwrite=args.overwrite,

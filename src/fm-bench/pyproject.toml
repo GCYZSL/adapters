@@ -12,6 +12,16 @@ dependencies = ["pyyaml>=6.0"]
 [project.scripts]
 fm-bench = "fm_bench.main:main"
 
+# `uv run python -m pytest` runs tests/. test_parity_agent.py needs Harbor,
+# which needs Python 3.12 or newer, and is skipped without it:
+# `uv run --python 3.13 --with harbor python -m pytest`. Keep `python -m`: a
+# bare `pytest` there can start without the --with packages and skip the file.
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

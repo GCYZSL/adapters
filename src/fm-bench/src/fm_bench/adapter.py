@@ -37,7 +37,7 @@ CHECKOUT_PARTS = (*ENGINE_PARTS, "rules.md")
 # log in oracle_data/ was recorded on (the replay is only exact on that engine;
 # generate() checks the engine hash). Used when no other source is given.
 UPSTREAM_REPO = "https://github.com/Analogy-AI/fm-bench.git"
-UPSTREAM_REF = "47eb43922af60eebf080336ec60b029164c79e17"
+UPSTREAM_REF = "6841bd4d1f5700a9fb613b96dbda2926e657dce9"
 
 
 class AdapterError(Exception):
@@ -208,6 +208,8 @@ class FMBenchAdapter:
             fmbench_repo: a git URL to clone the engine from instead.
             fmbench_ref: the commit, tag or branch to check out after cloning.
         """
+        if limit is not None and limit < 1:
+            raise AdapterError(f"limit must be 1 or more, got {limit}")
         self.output_dir = Path(output_dir)
         self.limit = limit
         self.overwrite = overwrite
@@ -218,13 +220,14 @@ class FMBenchAdapter:
         self.fmbench_ref = fmbench_ref
 
     def selected(self) -> bool:
-        """Whether this run writes the task, after --task-ids and --limit."""
+        """Whether this run writes the task, after --task-ids. There is one
+        task, so a valid --limit (1 or more) never excludes it."""
         if self.task_ids:
             unknown = set(self.task_ids) - {TASK_ID}
             if unknown:
                 raise AdapterError(f"unknown task ids: {sorted(unknown)} "
                                    f"(the only task is {TASK_ID})")
-        return self.limit is None or self.limit > 0
+        return True
 
     def _source(self, scratch: Path) -> Path:
         """Where the engine comes from: an explicit checkout, an explicit
