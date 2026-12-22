@@ -8,7 +8,7 @@
     "parity_benchmark_size": 1,
     "number_of_runs": 3,
     "notes": "One run is one game of the single task (seed 1, 20 in-game years). Both sides ran from FM-Bench commit 6841bd4d1f57 (engine_hash 1ec7ad508f7f, harness_hash cc96d1026ee4) in the same Python environment (Python 3.13.9, Harbor 0.30.0), with the provider's own API key, no gateway (provider_adapter google-genai:thinking-high on all six runs; every response was served by gemini-3-flash-preview). Harness settings on both sides: max_tokens 8000, soft/hard turn limits 40/60, flat memory, spend cap 400 USD with cap-mode settle. Adapter commit 5f28006. All six runs finished (settle_reason completed, no deaths) with no failed attempt and no rerun. Each of the six action logs replays in the original engine to the recorded S_final and final state hash. Cost: 53.96 USD original side, 50.69 USD Harbor side.",
-    "original_parity_repo": "https://github.com/Analogy-AI/fm-bench",
+    "original_parity_repo": "https://github.com/Analogy-AI/fm-bench/tree/6841bd4d1f57",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/138"
     ],
@@ -49,48 +49,6 @@
           0.8376,
           0.8349,
           0.787
-        ]
-      }
-    ]
-  },
-  {
-    "adapter_name": "fm-bench",
-    "agent": "claude-code@2.1.353",
-    "model": "claude-sonnet-5-5",
-    "date": "2026-12-21",
-    "adapted_benchmark_size": 1,
-    "parity_benchmark_size": 1,
-    "number_of_runs": 3,
-    "notes": "Standard CLI agent on the Harbor side only, to show that the task runs with an installed agent; the original benchmark has no counterpart, so this is not a parity comparison. Three runs, Harbor 0.30.0, agent network allowlist in force (Harbor added api.anthropic.com). All three games finished (settle_reason completed, no deaths): 420, 398 and 382 stops; agent time 7m 53s, 8m 09s and 10m 09s; cost 1.41, 1.64 and 1.56 USD (4.61 USD total). claude-code advances several stops per model turn through the fm CLI, while the original harness decides at every stop, so the score is not comparable with the parity rows.",
-    "original_parity_repo": "https://github.com/Analogy-AI/fm-bench",
-    "adapter_pr": [
-      "https://github.com/harbor-framework/adapters/pull/138"
-    ],
-    "dataset_pr": [
-      "https://github.com/harbor-framework/harbor-datasets/pull/401"
-    ],
-    "parity_pr": [
-      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/396"
-    ],
-    "metrics": [
-      {
-        "benchmark_name": "FM-Bench",
-        "metric": "s_final",
-        "harbor": "73.9910 ± 1.0866",
-        "harbor_runs": [
-          73.9139,
-          72.1487,
-          75.9104
-        ]
-      },
-      {
-        "benchmark_name": "FM-Bench",
-        "metric": "reward",
-        "harbor": "0.6819 ± 0.0100",
-        "harbor_runs": [
-          0.6812,
-          0.6649,
-          0.6996
         ]
       }
     ]
