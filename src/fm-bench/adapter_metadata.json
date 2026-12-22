@@ -20,10 +20,10 @@
         "parity_sampling_rate": 1.0,
         "registry_benchmark_size": 1,
         "added_agents": ["fm-bench-parity-agent@1.0.0"],
-        "parity_matching_agents": ["None"],
+        "parity_matching_agents": ["fm-bench-parity-agent@1.0.0+gemini-3-flash-preview"],
         "parity_unmatching_agents": ["None"],
-        "parity_costs": "$150",
-        "notes": "Parity not run yet. One parity run is one game of the task. Two metrics: s_final is the original composite score, uncapped; reward is clip(S_final / reference, 0, 1), where reference is the oracle's S_final in the same world."
+        "parity_costs": "$109",
+        "notes": "Three parity runs per side with gemini-3-flash-preview; the run-score ranges overlap. Three further Harbor runs with claude-code@2.1.353 and claude-sonnet-5-5 have no original-side counterpart. One parity run is one game of the task. Two metrics: s_final is the original composite score, uncapped; reward is clip(S_final / reference, 0, 1), where reference is the oracle's S_final in the same world."
       }
     ]
   }

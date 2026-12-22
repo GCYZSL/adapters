@@ -4,7 +4,7 @@ This adapter ports the Solo track of FM-Bench to Harbor. The dataset is one task
 
 - Tasks: 1, named `fm-bench/fm-bench-solo-20y`.
 - Metrics: two. `s_final` is the original composite score, uncapped. `reward` is a float in [0, 1], `clip(S_final / reference, 0, 1)`, where `reference` is the oracle's `S_final` in the same world. The three score channels are saved to `/logs/verifier/result.json`.
-- Status: the oracle passes at 100% reward in Harbor (see Notes & Caveats). Parity experiments have not been run yet.
+- Status: the oracle passes at 100% reward in Harbor (see Notes & Caveats). Parity was run three times per side with gemini-3-flash-preview (see Parity).
 
 ## What is FM-Bench?
 
@@ -88,20 +88,28 @@ Unit tests, which need neither Docker nor a model: `uv run python -m pytest` in 
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity has not been run yet. The table will be filled from `parity_experiment.json`.
-
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |-------|-------|--------|------|--------------|-----------------------|---------------------|
-| fm-bench-parity-agent@1.0.0 | TBD | s_final | TBD | 1 (100%) | TBD | TBD |
-| fm-bench-parity-agent@1.0.0 | TBD | reward | TBD | 1 (100%) | TBD | TBD |
+| fm-bench-parity-agent@1.0.0 | gemini-3-flash-preview | s_final | 3 | 1 (100%) | 88.0550 ± 0.9275 | 88.9632 ± 1.7851 |
+| fm-bench-parity-agent@1.0.0 | gemini-3-flash-preview | reward | 3 | 1 (100%) | 0.8115 ± 0.0085 | 0.8199 ± 0.0165 |
 
 One parity run is one game of the task: one Harbor trial, or one original-harness run on seed 1 with the same settings. `s_final` is the metric the paper reports.
+
+| Run | Original `s_final` | Harbor `s_final` | Original deaths | Harbor deaths |
+|-----|--------------------|------------------|-----------------|---------------|
+| 1 | 88.8161 | 90.8933 | 0 | 0 |
+| 2 | 89.1396 | 90.5994 | 0 | 0 |
+| 3 | 86.2094 | 85.3970 | 0 | 0 |
+
+The run-score ranges overlap (original 86.21 to 89.14, Harbor 85.40 to 90.89) and the means agree within one point (88.06 ± 0.93 vs 88.96 ± 1.79).
+
+All six runs were made on 2026-12-21 (UTC) from FM-Bench commit `6841bd4d1f57` and adapter commit `5f28006`, in one Python environment (Python 3.13.9, Harbor 0.30.0), with the provider's own key and no gateway. Every response was served by `gemini-3-flash-preview`, the recorded client is `google-genai:thinking-high` on every run, and the hashes are the pinned ones on both sides. All six finished with settle reason `completed` and zero deaths; none failed or was rerun. Each of the six action logs replays in the original engine to the recorded `S_final` and final state hash. A game took 2h 25m to 2h 46m and cost 15.66 to 18.50 USD; the six cost 104.65 USD.
 
 Links:
 - Original benchmark repository: https://github.com/Analogy-AI/fm-bench (pinned at commit `6841bd4d1f57`). It holds the engine, the harness and the parity scripts; no fork is used.
 - Adapter PR: https://github.com/harbor-framework/adapters/pull/138
-- Dataset PR: TBD
-- Parity PR: TBD
+- Dataset PR: https://github.com/harbor-framework/harbor-datasets/pull/401
+- Parity PR: https://huggingface.co/datasets/harborframework/parity-experiments/discussions/396
 
 The `harbor_adapter/` scripts this README names (`oracle_v4.py`, `record_oracle.py`, `score_original_runs.py`, `parity_transport_check.py`) are in that repository at the pinned commit, and its `harbor_adapter/README.md` has the reproduction steps for both sides. At that commit `engine_hash` is `1ec7ad508f7f…` and `harness_hash` is `cc96d1026ee4…`. The sanity run above used a working copy whose harness differs in one comment line (`43155ec9d1f8…`).
 
@@ -156,7 +164,7 @@ Transport check without a model, in the FM-Bench repository: `python harbor_adap
 - **Grading boundary check.** A test agent that plays nothing was run in Harbor 0.29.0. From the agent container, `game:8080/result` and `game:8080/actions` return 404 and port 8081 refuses the connection. It also wrote a forged `result.json` and reward files (reward 1.0) to `/fm-out`, `/logs/artifacts` and `/logs/verifier` in its own container. The trial's reward was 0.0, settled as abandoned by the sidecar. Under the network policy the same agent could run `fm packet`, while its requests to github.com, raw.githubusercontent.com, pypi.org and api.openai.com failed (from Python; `curl` and `git` were also tried on github.com), and 127.0.0.1:8081 in its own container refused the connection. Names still resolve: Harbor's allowlist filters connections, not DNS lookups.
 - **Failed parity trial check.** A parity trial made to fail at the start (no API key for the model) ended in `FMBenchParityRunError`. With `run_fm-bench_parity.yaml` Harbor ran no verifier and recorded no reward for it; without the config the same trial was graded and counted with reward 0.0.
 - **Which code the original-side runs used.** The paper's seed-1 runs were started on several commits of the engine (the run manifests record `engine_commit`). The four that match the parity settings for gpt-5.6-terra and gemini-3-flash-preview replay on the engine in this task (`engine_hash` `1ec7ad508f7f…`) to exactly their recorded `S_final`. They are not counted as parity runs, because the harness changed after them.
-- **Standard CLI agents.** They run under the network allowlist with only their model's API host added. A 10-minute check with claude-code and claude-haiku-4-5 (Harbor 0.30.0) passed: Harbor added `api.anthropic.com`, the agent reached its model and played the game, and other hosts were unreachable from its container. A full game needs one session alive for several hundred stops. That has not been tested, and neither has codex.
+- **Standard CLI agents.** They run under the network allowlist with only their model's API host added. Three full games with claude-code 2.1.353 and claude-sonnet-5-5 (Harbor 0.30.0, `harbor run -p datasets/fm-bench -a claude-code -m anthropic/claude-sonnet-5-5`): no exceptions, settle reason `completed`, no deaths, `s_final` 73.9139, 72.1487 and 75.9104 (73.9910 ± 1.0866), reward 0.6812, 0.6649 and 0.6996 (0.6819 ± 0.0100), 382 to 420 stops, agent time 7m 53s to 10m 09s, 4.61 USD total. Harbor added `api.anthropic.com` and other hosts were unreachable from the agent's container. These scores are not comparable with the parity rows: claude-code advances several stops per model turn through the `fm` CLI, while the original harness decides at every stop. Codex has not been run.
 
 ## Installation / Prerequisites
 
