@@ -190,7 +190,7 @@ Transport check without a model, in the FM-Bench repository: `python harbor_adap
 ```bibtex
 @article{wang2026fmbench,
   title  = {FM-Bench: A Benchmark for Long-Horizon Management with Competing Agents},
-  author = {Wang, Tianyou and Gao, Chongyang and Chen, Kezhen and Chen, Dong and He, Yinghao and Li, Donghan and Xu, Wangcheng and Zhang, Hongjiu and Li, Chi},
+  author = {Wang, Tianyou and Gao, Chongyang and Chen, Kezhen and Chen, Dong and He, Yinghao and Li, Donghan and Xu, Wangcheng and Xiao, Yifan and Zhang, Hongjiu and Li, Chi},
   journal = {arXiv preprint arXiv:2608.18423},
   year   = {2026}
 }
